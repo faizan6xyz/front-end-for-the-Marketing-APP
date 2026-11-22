@@ -1,5 +1,5 @@
 "use strict";
-const API_BASE = "https://expect-isa-possess-trial.trycloudflare.com/".trim().replace(/\/+$/, "");
+const API_BASE = "https://respected-accommodate-detection-revenues.trycloudflare.com".trim().replace(/\/+$/, "");
 const LOGIN_URL = "http://127.0.0.1:5001/front_end/login/login.html";
 const ERROR_COLOR = "#c0392b";
 const PAGE_TITLES = {
@@ -55,7 +55,7 @@ const POST_TYPES = {
 };
 const PLATFORMS = {
   instagram: { label: "Instagram", containerId: "hello_insta", endpoint: "/instagram/posts/", kind: "posts", cardClass: "insta-card" },
-  gmail: { label: "Gmail", containerId: "hello_gmail", endpoint: "/gmail/sent/", kind: "messages", cardClass: "gmail-card", toField: "to" },
+  gmail: { label: "Gmail", containerId: "hello_gmail", endpoint: "/gmail/gmail/messages/", kind: "messages", cardClass: "gmail-card", toField: "to" },
   whatsapp: { label: "WhatsApp", containerId: "hello_whatsapp", endpoint: "/whatsapp/sent/", kind: "messages", cardClass: "whatsapp-card", toField: "to" },
   x: { label: "X", containerId: "hello_x", endpoint: "/x/posts/", kind: "posts", cardClass: "x-card" },
   pinterest: { label: "Pinterest", containerId: "hello_pinterest", endpoint: "/pinterest/pins/", kind: "posts", cardClass: "pinterest-card" },
@@ -118,6 +118,12 @@ function clearAuthCookie() {
   document.cookie = "access_token=; Max-Age=0; path=/";
 }
 
+// Samesite to None if production else none
+function setAuthCookie(authToken, remember) {
+  const maxAge = remember ? 60 * 60 * 24 * 30 : 7200;
+  document.cookie = `authToken=${encodeURIComponent(authToken)}; Max-Age=${maxAge}; Path=/; SameSite=Lax; Secure`;
+}
+
 function clearSavedAccounts() {
   ACCOUNT_KEYS.forEach((k) => {
     localStorage.removeItem(`${k}_account_id`);
@@ -130,7 +136,6 @@ function redirectToLogin() {
   return false;
 }
 
-/* ───────────── API / auth ───────────── */
 let accountsReady = Promise.resolve();
 let refreshPromise = null;
 
@@ -150,7 +155,6 @@ async function apiPost(path, payload = {}, { query, ensure = true, withToken = t
   return fetch(`${API_BASE}${path}${qs}`, { method: "POST", credentials: "include", headers, body });
 }
 
-// Concurrent callers share a single /refresh request.
 function ensureAuthToken() {
   if (getCookie("authToken")) return Promise.resolve(true);
   refreshPromise ??= (async () => {
@@ -172,20 +176,26 @@ async function verifySession() {
   if (!(await ensureAuthToken())) return false;
   try {
     const res = await apiPost("/check", {}, { ensure: false });
-    if (!res.ok) {
-      if (res.status === 401) console.error("Token invalid or expired");
+    if (res.status === 401 || res.status === 403) {
+      console.error("Token invalid or expired");
       clearAuthCookie();
-      return redirectToLogin();
-    }
+      redirectToLogin();
+      return false; }
+    if (!res.ok) {
+      console.error(`Session check failed (${res.status})`);
+      return false; }
     const data = await res.json();
-    return data.status ? true : redirectToLogin();
+    if (!data.status) {
+      clearAuthCookie();
+      redirectToLogin();
+      return false;}
+    if (data.token) setAuthCookie(data.token); // only if /check refreshes it
+    return true;
   } catch (err) {
     console.error("Request failed:", err);
-    return redirectToLogin();
-  }
-}
+    return false;
+  }}
 
-// One place that calls /vrify; returns parsed JSON or null.
 async function postVerify() {
   try {
     const res = await apiPost("/vrify");
