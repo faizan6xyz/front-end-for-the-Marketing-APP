@@ -1,5 +1,5 @@
 "use strict";
-const API_BASE = "https://respected-accommodate-detection-revenues.trycloudflare.com".trim().replace(/\/+$/, "");
+const API_BASE = "https://settle-dynamic-vegetation-fuzzy.trycloudflare.com".trim().replace(/\/+$/, "");
 const LOGIN_URL = "http://127.0.0.1:5001/front_end/login/login.html";
 const ERROR_COLOR = "#c0392b";
 const PAGE_TITLES = {
@@ -55,8 +55,8 @@ const POST_TYPES = {
 };
 const PLATFORMS = {
   instagram: { label: "Instagram", containerId: "hello_insta", endpoint: "/instagram/posts/", kind: "posts", cardClass: "insta-card" },
-  gmail: { label: "Gmail", containerId: "hello_gmail", endpoint: "/gmail/gmail/messages/", kind: "messages", cardClass: "gmail-card", toField: "to" },
-  whatsapp: { label: "WhatsApp", containerId: "hello_whatsapp", endpoint: "/whatsapp/sent/", kind: "messages", cardClass: "whatsapp-card", toField: "to" },
+  gmail: { label: "Gmail", containerId: "hello_gmail", endpoint: "/gmail/messages/", kind: "messages", cardClass: "gmail-card", toField: "from" },
+  whatsapp: { label: "WhatsApp", containerId: "hello_whatsapp", endpoint: "/whatsapp/sent/", kind: "messages", cardClass: "whatsapp-card", toField: "from" },
   x: { label: "X", containerId: "hello_x", endpoint: "/x/posts/", kind: "posts", cardClass: "x-card" },
   pinterest: { label: "Pinterest", containerId: "hello_pinterest", endpoint: "/pinterest/pins/", kind: "posts", cardClass: "pinterest-card" },
   youtube: { label: "YouTube", containerId: "hello_youtube", endpoint: "/youtube/shorts/", kind: "posts", cardClass: "youtube-card" },
@@ -180,21 +180,25 @@ async function verifySession() {
       console.error("Token invalid or expired");
       clearAuthCookie();
       redirectToLogin();
-      return false; }
+      return false;
+    }
     if (!res.ok) {
       console.error(`Session check failed (${res.status})`);
-      return false; }
+      return false;
+    }
     const data = await res.json();
     if (!data.status) {
       clearAuthCookie();
       redirectToLogin();
-      return false;}
+      return false;
+    }
     if (data.token) setAuthCookie(data.token); // only if /check refreshes it
     return true;
   } catch (err) {
     console.error("Request failed:", err);
     return false;
-  }}
+  }
+}
 
 async function postVerify() {
   try {
@@ -208,6 +212,7 @@ async function postVerify() {
       console.error("/vrify failed:", res.status);
       return null;
     }
+    console.log(res)
     return await res.json();
   } catch (err) {
     console.error("Network error calling /vrify:", err);
@@ -283,18 +288,20 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
     img.src = src;
     img.alt = post.caption ? post.caption.slice(0, 60) : "Post";
     img.loading = "lazy";
-    card.appendChild(img);}
+    card.appendChild(img);
+  }
   const stats = el("div", "stats");
   [["♥", post.like_count], ["💬", post.comments_count]].forEach(([icon, count]) => {
     const stat = el("span");
     stat.append(el("span", "label", icon), ` ${count ?? 0}`);
-    stats.appendChild(stat); });
+    stats.appendChild(stat);
+  });
   const body = el("div", "body");
   body.append(el("p", "caption", post.caption || ""), stats);
   const wf = el("div", "workflow");
   const hasWorkflow = () =>
     !!(post.workflow && (post.workflow.comment || post.workflow.message));
-  
+
   function renderView() {
     wf.replaceChildren();
     if (hasWorkflow()) {
@@ -303,14 +310,17 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
           if (!text) return;
           const row = el("p", "workflow-row");
           row.append(el("span", "label", `${label}: `), text);
-          wf.appendChild(row); } ); }
+          wf.appendChild(row);
+        });
+    }
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "workflow-btn";
     btn.textContent = hasWorkflow() ? "Change workflow" : "Add workflow";
     btn.addEventListener("click", renderForm);
-    wf.appendChild(btn);  }
-  
+    wf.appendChild(btn);
+  }
+
   function makeField(labelText, value) {
     const wrap = el("label", "workflow-field");
     const input = document.createElement("input");
@@ -319,8 +329,9 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
     input.placeholder = labelText;
     input.value = value || "";
     wrap.append(el("span", "label", labelText), input);
-    return { wrap, input }; }
-  
+    return { wrap, input };
+  }
+
   function renderForm() {
     wf.replaceChildren();
     const commentField = makeField("Comment", post.workflow?.comment);
@@ -340,42 +351,48 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
       const message = messageField.input.value.trim();
       if (!comment || !message) {
         error.textContent = "Both comment and message are required.";
-        return; }
+        return;
+      }
       done.disabled = cancel.disabled = true;
       done.textContent = "Saving...";
       error.textContent = "";
       try {
-        const res = await apiPost("/add_workflow", { id: post.id, comment,message,});
+        const res = await apiPost("/add_workflow", { id: post.id, comment, message, });
         if (!res) throw new Error("Please log in again.");
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.status) {
-          throw new Error(data.reason || `Request failed (${res.status})`);}
+          throw new Error(data.reason || `Request failed (${res.status})`);
+        }
         post.workflow = { comment, message };
         if (onSaved) onSaved(post);
         renderView();
       } catch (err) {
         error.textContent = err.message;
         done.disabled = cancel.disabled = false;
-        done.textContent = "Done"; }});
+        done.textContent = "Done";
+      }
+    });
     const actions = el("div", "workflow-actions");
     actions.append(done, cancel);
     wf.append(commentField.wrap, messageField.wrap, error, actions);
-    commentField.input.focus(); }
+    commentField.input.focus();
+  }
   renderView();
   body.appendChild(wf);
   card.appendChild(body);
-  return card; }
+  return card;
+}
 
-function buildMessageCard(msg, { cardClass, toField = "to" }) {
+function buildMessageCard(msg, { cardClass, toField = "from" }) {
   const card = el("div", cardClass);
   const header = el("div", "header");
   header.append(
-    el("span", "to", `To: ${msg[toField] || "Unknown"}`),
+    el("span", "From", `From: ${msg[toField] || "Unknown"}`),
     el("span", "date", msg.sent_at ? new Date(msg.sent_at).toLocaleString() : "")
   );
   const bodyText = el("p", msg.subject !== undefined ? "subject" : "body", msg.subject || msg.text || "(no content)");
   const status = el("span");
-  status.append(el("span", "label", "Status:"), ` ${msg.status || "sent"}`);
+  status.append(el("span", "label", "Status:"), ` ${msg.status || "Recieved"}`);
   const stats = el("div", "stats");
   stats.appendChild(status);
 
@@ -409,14 +426,15 @@ async function loadPlatform(key) {
     return;
   }
   await accountsReady;
-  const username = localStorage.getItem(`${key}_account_id`);
-  if (!username) {
+  const account_id = localStorage.getItem(`${key}_account_id`);
+  if (!account_id) {
     container.replaceChildren(buildConnectBox(cfg.label, `/${key}/auth/login`));
     return;
   }
+
   container.replaceChildren(el("p", "", LIST_VIEWS[cfg.kind].loadingText));
   try {
-    const res = await apiPost(cfg.endpoint, { username });
+    const res = await apiPost(cfg.endpoint, { account_id });
     if (!res) return;
     if (res.status === 401) {
       redirectToLogin();
@@ -429,7 +447,6 @@ async function loadPlatform(key) {
   }
 }
 
-/* ───────────── Settings page ───────────── */
 async function loadSettings() {
   const container = $("settings-accounts");
   if (!container) {
