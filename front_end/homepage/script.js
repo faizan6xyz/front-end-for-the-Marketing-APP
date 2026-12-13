@@ -1,7 +1,8 @@
 "use strict";
-const API_BASE = "https://settle-dynamic-vegetation-fuzzy.trycloudflare.com".trim().replace(/\/+$/, "");
+const API_BASE = "https://prefix-carnival-outcome-indicates.trycloudflare.com".trim().replace(/\/+$/, "");
 const LOGIN_URL = "http://127.0.0.1:5001/front_end/login/login.html";
 const ERROR_COLOR = "#c0392b";
+const OFFLINE_MESSAGE = "Cannot reach the server or your session has expired. Check API_BASE and log in again.";
 const PAGE_TITLES = {
   dashboard: "Dashboard",
   instagram: "Instagram",
@@ -78,6 +79,7 @@ const LIST_VIEWS = {
   },
 };
 
+/* ───────────── Helpers ───────────── */
 const $ = (id) => document.getElementById(id);
 const fieldValue = (id) => $(id)?.value.trim() ?? "";
 const splitList = (raw) => (raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : []);
@@ -94,16 +96,8 @@ function showError(container, message) {
 }
 const accountId = (a) => (a && typeof a === "object" ? (a.account_id ?? a.id) : a);
 const accountLabel = (a) => (a && typeof a === "object" ? (a.username || a.name || a.id || a.account_id) : a);
-
-function getCookie(name) {
-  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
-  if (!match) return null;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
-}
+const requestId = () =>
+  crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
 function getSavedAccount(key) {
   try {
@@ -111,17 +105,6 @@ function getSavedAccount(key) {
   } catch {
     return null;
   }
-}
-
-function clearAuthCookie() {
-  document.cookie = "authToken=; Max-Age=0; path=/";
-  document.cookie = "access_token=; Max-Age=0; path=/";
-}
-
-// Samesite to None if production else none
-function setAuthCookie(authToken, remember) {
-  const maxAge = remember ? 60 * 60 * 24 * 30 : 7200;
-  document.cookie = `authToken=${encodeURIComponent(authToken)}; Max-Age=${maxAge}; Path=/; SameSite=Lax; Secure`;
 }
 
 function clearSavedAccounts() {
@@ -132,38 +115,41 @@ function clearSavedAccounts() {
 }
 
 function redirectToLogin() {
-  window.location.href = LOGIN_URL;
+  // window.location.href = LOGIN_URL;
   return false;
 }
 
+/* ───────────── API / Auth ───────────── */
 let accountsReady = Promise.resolve();
 let refreshPromise = null;
 
-async function apiPost(path, payload = {}, { query, ensure = true, withToken = true } = {}) {
+/*
+ * Auth: the token lives in an HttpOnly cookie set by the server.
+ * JS never reads, writes or deletes it. `credentials: "include"` makes the
+ * browser attach it to every request automatically.
+ */
+async function apiPost(path, payload = {}, { query, ensure = true } = {}) {
   if (ensure && !(await ensureAuthToken())) return null;
-  const token = withToken ? getCookie("authToken") : null;
-  const headers = { "Request-ID": crypto.randomUUID() };
+  const headers = { "Request-ID": requestId() };
   let body;
   if (payload instanceof FormData) {
-    if (token && !payload.has("token")) payload.append("token", token);
     body = payload;
   } else {
     headers["Content-Type"] = "application/json";
-    body = JSON.stringify(withToken ? { token, ...payload } : payload);
+    body = JSON.stringify(payload);
   }
   const qs = query ? `?${new URLSearchParams(query)}` : "";
   return fetch(`${API_BASE}${path}${qs}`, { method: "POST", credentials: "include", headers, body });
 }
 
 function ensureAuthToken() {
-  if (getCookie("authToken")) return Promise.resolve(true);
   refreshPromise ??= (async () => {
     try {
-      const res = await apiPost("/refresh", {}, { ensure: false, withToken: false });
+      const res = await apiPost("/refresh", {}, { ensure: false });
       if (res.ok) return true;
       console.error("Refresh failed:", res.status);
     } catch (err) {
-      console.error("Refresh request failed:", err);
+      console.error("Refresh request failed (network or CORS):", err);
     }
     return redirectToLogin();
   })().finally(() => {
@@ -178,22 +164,15 @@ async function verifySession() {
     const res = await apiPost("/check", {}, { ensure: false });
     if (res.status === 401 || res.status === 403) {
       console.error("Token invalid or expired");
-      clearAuthCookie();
-      redirectToLogin();
-      return false;
+      return redirectToLogin();
     }
     if (!res.ok) {
       console.error(`Session check failed (${res.status})`);
       return false;
     }
     const data = await res.json();
-    if (!data.status) {
-      clearAuthCookie();
-      redirectToLogin();
-      return false;
-    }
-    if (data.token) setAuthCookie(data.token); // only if /check refreshes it
-    return true;
+    // If /check refreshes the token, the server does it via Set-Cookie.
+    return data.status ? true : redirectToLogin();
   } catch (err) {
     console.error("Request failed:", err);
     return false;
@@ -212,7 +191,6 @@ async function postVerify() {
       console.error("/vrify failed:", res.status);
       return null;
     }
-    console.log(res)
     return await res.json();
   } catch (err) {
     console.error("Network error calling /vrify:", err);
@@ -236,16 +214,19 @@ function syncAccountIdsToStorage(data) {
 
 async function fetchAccounts() {
   const json = await postVerify();
-  const data = json?.data || {};
-  syncAccountIdsToStorage(data);
-  return data;
+  if (!json?.data) return {}; // keep saved accounts if the request failed
+  syncAccountIdsToStorage(json.data);
+  return json.data;
 }
 
 /* ───────────── Connect buttons ───────────── */
 async function loginRequest(loginRoute, label = "Account") {
   try {
     const res = await apiPost(loginRoute);
-    if (!res) return;
+    if (!res) {
+      alert(OFFLINE_MESSAGE);
+      return;
+    }
     if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
     const isJson = (res.headers.get("content-type") || "").includes("application/json");
     const data = isJson ? await res.json() : null;
@@ -257,6 +238,7 @@ async function loginRequest(loginRoute, label = "Account") {
     console.log(data ?? (await res.text()));
   } catch (err) {
     console.error(`${label} login error:`, err);
+    alert(`${label} login failed: ${err.message}`);
   }
 }
 
@@ -280,6 +262,7 @@ function buildConnectBox(label, loginRoute) {
   return box;
 }
 
+/* ───────────── Cards ───────────── */
 function buildSocialCard(post, { cardClass, onSaved } = {}) {
   const card = el("div", cardClass);
   const src = post.thumbnail_url || post.media_url;
@@ -299,24 +282,20 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
   const body = el("div", "body");
   body.append(el("p", "caption", post.caption || ""), stats);
   const wf = el("div", "workflow");
-  const hasWorkflow = () =>
-    !!(post.workflow && (post.workflow.comment || post.workflow.message));
+  const hasWorkflow = () => !!(post.workflow && (post.workflow.comment || post.workflow.message));
 
   function renderView() {
     wf.replaceChildren();
     if (hasWorkflow()) {
-      [["Comment", post.workflow.comment], ["Message", post.workflow.message]].forEach(
-        ([label, text]) => {
-          if (!text) return;
-          const row = el("p", "workflow-row");
-          row.append(el("span", "label", `${label}: `), text);
-          wf.appendChild(row);
-        });
+      [["Comment", post.workflow.comment], ["Message", post.workflow.message]].forEach(([label, text]) => {
+        if (!text) return;
+        const row = el("p", "workflow-row");
+        row.append(el("span", "label", `${label}: `), text);
+        wf.appendChild(row);
+      });
     }
-    const btn = document.createElement("button");
+    const btn = el("button", "workflow-btn", hasWorkflow() ? "Change workflow" : "Add workflow");
     btn.type = "button";
-    btn.className = "workflow-btn";
-    btn.textContent = hasWorkflow() ? "Change workflow" : "Add workflow";
     btn.addEventListener("click", renderForm);
     wf.appendChild(btn);
   }
@@ -337,14 +316,10 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
     const commentField = makeField("Comment", post.workflow?.comment);
     const messageField = makeField("Message", post.workflow?.message);
     const error = el("p", "workflow-error");
-    const done = document.createElement("button");
+    const done = el("button", "workflow-btn", "Done");
     done.type = "button";
-    done.className = "workflow-btn";
-    done.textContent = "Done";
-    const cancel = document.createElement("button");
+    const cancel = el("button", "workflow-btn secondary", "Cancel");
     cancel.type = "button";
-    cancel.className = "workflow-btn secondary";
-    cancel.textContent = "Cancel";
     cancel.addEventListener("click", renderView);
     done.addEventListener("click", async () => {
       const comment = commentField.input.value.trim();
@@ -357,7 +332,7 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
       done.textContent = "Saving...";
       error.textContent = "";
       try {
-        const res = await apiPost("/add_workflow", { id: post.id, comment, message, });
+        const res = await apiPost("/add_workflow", { id: post.id, comment, message });
         if (!res) throw new Error("Please log in again.");
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.status) {
@@ -377,6 +352,7 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
     wf.append(commentField.wrap, messageField.wrap, error, actions);
     commentField.input.focus();
   }
+
   renderView();
   body.appendChild(wf);
   card.appendChild(body);
@@ -392,7 +368,7 @@ function buildMessageCard(msg, { cardClass, toField = "from" }) {
   );
   const bodyText = el("p", msg.subject !== undefined ? "subject" : "body", msg.subject || msg.text || "(no content)");
   const status = el("span");
-  status.append(el("span", "label", "Status:"), ` ${msg.status || "Recieved"}`);
+  status.append(el("span", "label", "Status:"), ` ${msg.status || "Received"}`);
   const stats = el("div", "stats");
   stats.appendChild(status);
 
@@ -402,20 +378,16 @@ function buildMessageCard(msg, { cardClass, toField = "from" }) {
   return card;
 }
 
+/* ───────────── Page loaders ───────────── */
 async function renderCards(container, res, cfg) {
   const view = LIST_VIEWS[cfg.kind];
-  try {
-    if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-    const items = (await res.json())[view.listKey] || [];
-    if (!items.length) {
-      container.replaceChildren(el("p", "", view.emptyText));
-      return;
-    }
-    container.replaceChildren(...items.map((item) => view.build(item, cfg)));
-  } catch (err) {
-    showError(container, `Failed to load: ${err.message}`);
-    console.error(err);
+  if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+  const items = (await res.json())[view.listKey] || [];
+  if (!items.length) {
+    container.replaceChildren(el("p", "", view.emptyText));
+    return;
   }
+  container.replaceChildren(...items.map((item) => view.build(item, cfg)));
 }
 
 async function loadPlatform(key) {
@@ -425,25 +397,24 @@ async function loadPlatform(key) {
     console.error("Container not found:", cfg.containerId);
     return;
   }
-  await accountsReady;
-  const account_id = localStorage.getItem(`${key}_account_id`);
-  if (!account_id) {
-    container.replaceChildren(buildConnectBox(cfg.label, `/${key}/auth/login`));
-    return;
-  }
-
   container.replaceChildren(el("p", "", LIST_VIEWS[cfg.kind].loadingText));
   try {
-    const res = await apiPost(cfg.endpoint, { account_id });
-    if (!res) return;
-    if (res.status === 401) {
-      redirectToLogin();
+    await accountsReady;
+    const account_id = localStorage.getItem(`${key}_account_id`);
+    if (!account_id) {
+      container.replaceChildren(buildConnectBox(cfg.label, `/${key}/auth/login`));
       return;
     }
+    const res = await apiPost(cfg.endpoint, { account_id });
+    if (!res) {
+      showError(container, OFFLINE_MESSAGE);
+      return;
+    }
+    if (res.status === 401) redirectToLogin();
     await renderCards(container, res, cfg);
   } catch (err) {
     showError(container, `Failed to load: ${err.message}`);
-    console.error(`Network error loading ${key}:`, err);
+    console.error(`Error loading ${key}:`, err);
   }
 }
 
@@ -456,7 +427,7 @@ async function loadSettings() {
   container.replaceChildren(el("p", "", "Loading accounts…"));
   const body = await postVerify();
   if (!body) {
-    showError(container, "Failed to load accounts");
+    showError(container, OFFLINE_MESSAGE);
     return;
   }
   if (!body.status) {
@@ -506,15 +477,16 @@ function buildCampaignFormData(files) {
 
 function buildPostFormData(files) {
   const platform = fieldValue("platform-post");
-  const saved = getSavedAccount(platform);
-  if (!saved?.account_id) {
+  // Use the account picked in the dropdown; fall back to the saved one.
+  const account = fieldValue("accounts") || getSavedAccount(platform)?.account_id;
+  if (!account) {
     alert(`No ${platform || "platform"} account connected`);
     return null;
   }
   const fd = new FormData();
   fd.append("platform", platform);
   fd.append("post_type", fieldValue("postType"));
-  fd.append("username", saved.account_id);
+  fd.append("username", account);
   files.forEach((file) => fd.append("file", file));
   return fd;
 }
@@ -564,7 +536,8 @@ function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, tex
   }
 
   dropZone.addEventListener("click", (e) => {
-    if (!e.target.closest(`#${fileListId}`)) fileInput.click();
+    // Ignore clicks on the file list and on the input itself.
+    if (e.target !== fileInput && !e.target.closest(`#${fileListId}`)) fileInput.click();
   });
   dropZone.addEventListener("dragover", (e) => {
     e.preventDefault();
@@ -586,7 +559,10 @@ function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, tex
     if (submitBtn) submitBtn.disabled = true; // prevent double submits
     try {
       const res = await apiPost(typeof endpoint === "function" ? endpoint() : endpoint, fd);
-      if (!res) return;
+      if (!res) {
+        alert(OFFLINE_MESSAGE);
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (res.ok) alert(`${successMessage}: ${data.count ?? 0} recipient(s) processed`);
       else alert("Error: " + (data.error || "unknown error"));
@@ -598,17 +574,11 @@ function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, tex
   });
 }
 
-/* ───────────── Bootstrap ───────────── */
-document.addEventListener("DOMContentLoaded", async () => {
-  if (!(await verifySession())) return;
-
+/* ───────────── UI setup ───────────── */
+function initNavigation() {
   const navItems = document.querySelectorAll(".nav-item[data-target]");
   const pages = document.querySelectorAll(".page");
   const pageTitle = $("page-title");
-  const platformSelect = $("platform-post");
-  const postTypeSelect = $("postType");
-  const accountSelect = $("accounts");
-  let accountsData = {};
 
   function showPage(target) {
     pages.forEach((page) => page.classList.toggle("active", page.id === `page-${target}`));
@@ -618,58 +588,71 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // Show the page right away, then load its data (also used for deep links like #instagram).
-  async function navigate(target) {
+  function navigate(target) {
     showPage(target);
-    if (target === "settings") return loadSettings();
-    if (PLATFORMS[target]) return loadPlatform(target);
+    if (target === "settings") loadSettings();
+    else if (PLATFORMS[target]) loadPlatform(target);
   }
 
-  function updatePostTypes() {
-    if (!platformSelect || !postTypeSelect) return;
-    postTypeSelect.replaceChildren(
-      ...(POST_TYPES[platformSelect.value] || []).map((opt) => {
-        const o = el("option", "", opt.label);
-        o.value = opt.value;
-        return o;
-      })
-    );
-  }
-
-  function updateAccountOptions() {
-    if (!platformSelect || !accountSelect) return;
-    accountSelect.replaceChildren(
-      ...(accountsData[platformSelect.value] || []).map((acc) => {
-        const o = el("option", "", accountLabel(acc));
-        o.value = accountId(acc);
-        return o;
-      })
-    );
-  }
-
-  accountsReady = fetchAccounts().then((data) => {
-    accountsData = data;
-    updateAccountOptions();
-  });
-  updatePostTypes();
-  platformSelect?.addEventListener("change", () => {
-    updatePostTypes();
-    updateAccountOptions();
-  });
-
-  navItems.forEach((item) => item.addEventListener("click", () => navigate(item.dataset.target)));
-
-  const initial = window.location.hash.slice(1);
-  if (initial && PAGE_TITLES[initial]) navigate(initial);
-
+  navItems.forEach((item) =>
+    item.addEventListener("click", (e) => {
+      e.preventDefault(); // stops <a href="#"> from resetting the hash
+      navigate(item.dataset.target);
+    })
+  );
   $("relogin-btn")?.addEventListener("click", () => showPage("dashboard"));
   document.querySelector(".support-btn")?.addEventListener("click", () => showPage("complaint"));
-  $("logout")?.addEventListener("click", () => {
+
+  return navigate;
+}
+
+function initPostSelectors() {
+  const platformSelect = $("platform-post");
+  const postTypeSelect = $("postType");
+  const accountSelect = $("accounts");
+  let accountsData = {};
+
+  function updateOptions(select, items, getValue, getLabel) {
+    if (!select) return;
+    select.replaceChildren(
+      ...items.map((item) => {
+        const o = el("option", "", getLabel(item));
+        o.value = getValue(item);
+        return o;
+      })
+    );
+  }
+
+  function update() {
+    const platform = platformSelect?.value;
+    updateOptions(postTypeSelect, POST_TYPES[platform] || [], (t) => t.value, (t) => t.label);
+    updateOptions(accountSelect, accountsData[platform] || [], accountId, accountLabel);
+  }
+
+  platformSelect?.addEventListener("change", update);
+  update();
+
+  return (data) => {
+    accountsData = data;
+    update();
+  };
+}
+
+function initLogout() {
+  // The HttpOnly cookie can't be deleted from JS, so the server clears it.
+  $("logout")?.addEventListener("click", async () => {
     clearSavedAccounts();
-    clearAuthCookie();
+    try {
+      await apiPost("/logout", {}, { ensure: false });
+    } catch (err) {
+      console.error("Logout request failed:", err);
+    }
     redirectToLogin();
   });
+}
 
-  // Multi-selects: one shared outside-click listener instead of one per widget.
+// Multi-selects: one shared outside-click listener instead of one per widget.
+function initMultiSelects() {
   document.querySelectorAll(".multi-select").forEach((root) => {
     const optionsBox = root.querySelector(".multi-select-options");
     const label = root.querySelector(".multi-select-label");
@@ -687,7 +670,40 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!box.closest(".multi-select")?.contains(e.target)) box.classList.remove("open");
     });
   });
+}
 
+function initComplaintForm() {
+  const form = $("complaintForm");
+  const status = $("complaint-status");
+  const bodyEl = $("complaint-body");
+  if (!form || !status || !bodyEl) return;
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = bodyEl.value.trim();
+    if (!text) return;
+    status.textContent = "Submitting…";
+    try {
+      const res = await apiPost("/complaint", { body: text });
+      if (!res) throw new Error(OFFLINE_MESSAGE);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Request failed: ${res.status}`);
+      status.textContent = "Thanks, your issue has been submitted.";
+      bodyEl.value = "";
+    } catch (err) {
+      status.textContent = "Failed to submit: " + err.message;
+      console.error(err);
+    }
+  });
+}
+
+/* ───────────── Bootstrap ───────────── */
+document.addEventListener("DOMContentLoaded", () => {
+  // 1. Wire up the UI first, so clicks work even if the server is down.
+  const navigate = initNavigation();
+  const setAccounts = initPostSelectors();
+  initLogout();
+  initMultiSelects();
+  initComplaintForm();
   initDropzoneUploader({
     dropZoneId: "dropZone-campaign",
     fileInputId: "fileInput-campaign",
@@ -709,24 +725,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     successMessage: "Post submitted",
   });
 
-  const complaintForm = $("complaintForm");
-  const complaintStatus = $("complaint-status");
-  complaintForm?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const bodyEl = $("complaint-body");
-    const text = bodyEl.value.trim();
-    if (!text) return;
-    complaintStatus.textContent = "Submitting…";
-    try {
-      const res = await apiPost("/complaint", { body: text });
-      if (!res) return;
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `Request failed: ${res.status}`);
-      complaintStatus.textContent = "Thanks, your issue has been submitted.";
-      bodyEl.value = "";
-    } catch (err) {
-      complaintStatus.textContent = "Failed to submit: " + err.message;
-      console.error(err);
-    }
-  });
+  // 2. Then talk to the server in the background.
+  accountsReady = verifySession()
+    .then((ok) => (ok ? fetchAccounts() : {}))
+    .then(setAccounts)
+    .catch((err) => console.error("Startup failed:", err));
+
+  const initial = window.location.hash.slice(1);
+  if (initial && PAGE_TITLES[initial]) navigate(initial);
 });

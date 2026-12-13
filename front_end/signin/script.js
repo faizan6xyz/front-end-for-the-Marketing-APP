@@ -1,4 +1,4 @@
-const API_BASE_URL = "https://settle-dynamic-vegetation-fuzzy.trycloudflare.com"; // production: "https://api.mysite.com/api"
+const API_BASE_URL = "https://prefix-carnival-outcome-indicates.trycloudflare.com"; // production: "https://api.mysite.com/api"
 const SIGNUP_ENDPOINT = `${API_BASE_URL}/signup`;
 const GOOGLE_OAUTH_URL = `${API_BASE_URL}/auth/google`;
 const FACEBOOK_OAUTH_URL = `${API_BASE_URL}/auth/facebook`;
@@ -33,9 +33,9 @@ function setLoading(isLoading) {
   submitBtn.classList.toggle("is-loading", isLoading);
 }
 // Samesite to None if production else none
-function setAuthCookie(authToken, remember) {
-  const maxAge = remember ? 60 * 60 * 24 * 30 : 7200;
-  document.cookie = `authToken=${encodeURIComponent(authToken)}; Max-Age=${maxAge}; Path=/; SameSite=Lax; Secure`;
+function setAuthCookie(authToken) {
+  const maxAge =  7200;
+  document.cookie = `token=${encodeURIComponent(authToken)}; Max-Age=${maxAge}; Path=/; SameSite=Lax; Secure`;
 }
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
