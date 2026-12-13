@@ -1,4 +1,4 @@
-const API_BASE_URL =  "https://prefix-carnival-outcome-indicates.trycloudflare.com"; // production: "https://api.mysite.com/api"
+const API_BASE_URL =  "https://floral-comparisons-prompt-steal.trycloudflare.com"; // production: "https://api.mysite.com/api"
 const LOGIN_ENDPOINT = `${API_BASE_URL}/login`;
 const GOOGLE_OAUTH_URL = `${API_BASE_URL}/auth/google`;
 const FACEBOOK_OAUTH_URL = `${API_BASE_URL}/auth/facebook`;
@@ -29,11 +29,6 @@ document.querySelectorAll(".field input").forEach((input) => {
 function setLoading(isLoading) {
   submitBtn.disabled = isLoading;
   submitBtn.classList.toggle("is-loading", isLoading);
-}
-// Samesite to None if production else none
-function setAuthCookie(token, remember) {
-  const maxAge = remember ? 60 * 60 * 24 * 30 : 7200;
-  document.cookie = `token=${encodeURIComponent(token)}; Max-Age=${maxAge}; Path=/; SameSite=Lax; Secure`;
 }
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -68,11 +63,6 @@ form.addEventListener("submit", async (event) => {
     }
     if (response.status === 202 || data.Statusdb === false) {
       throw new Error(data.detail || "Logged in, but something went wrong. Try again.");
-    }
-    if (data.Token) {
-      setAuthCookie(data.Token, rememberInput.checked);
-    } else {
-      throw new Error("Login succeeded but no token was returned.");
     }
     setStatus("Logged in. Redirecting…", "success");
     setTimeout(() => {

@@ -1,4 +1,4 @@
-const API_BASE_URL = "https://prefix-carnival-outcome-indicates.trycloudflare.com"; // production: "https://api.mysite.com/api"
+const API_BASE_URL = "https://floral-comparisons-prompt-steal.trycloudflare.com"; // production: "https://api.mysite.com/api"
 const SIGNUP_ENDPOINT = `${API_BASE_URL}/signup`;
 const GOOGLE_OAUTH_URL = `${API_BASE_URL}/auth/google`;
 const FACEBOOK_OAUTH_URL = `${API_BASE_URL}/auth/facebook`;
@@ -31,11 +31,6 @@ document.querySelectorAll(".field input").forEach((input) => {
 function setLoading(isLoading) {
   submitBtn.disabled = isLoading;
   submitBtn.classList.toggle("is-loading", isLoading);
-}
-// Samesite to None if production else none
-function setAuthCookie(authToken) {
-  const maxAge =  7200;
-  document.cookie = `token=${encodeURIComponent(authToken)}; Max-Age=${maxAge}; Path=/; SameSite=Lax; Secure`;
 }
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -91,11 +86,6 @@ form.addEventListener("submit", async (event) => {
       throw new Error(
         data.detail || "Account created, but saving your details failed."
       );
-    }
-    if (data.Token) {
-      setAuthCookie(data.Token, rememberInput.checked);
-    } else {
-      throw new Error("Login succeeded but no token was returned.");
     }
     setStatus("Logged in. Redirecting…", "success");
     setTimeout(() => {

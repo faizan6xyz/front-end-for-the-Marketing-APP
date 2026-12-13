@@ -1,5 +1,5 @@
 "use strict";
-const API_BASE = "https://prefix-carnival-outcome-indicates.trycloudflare.com".trim().replace(/\/+$/, "");
+const API_BASE = "https://floral-comparisons-prompt-steal.trycloudflare.com".trim().replace(/\/+$/, "");
 const LOGIN_URL = "http://127.0.0.1:5001/front_end/login/login.html";
 const ERROR_COLOR = "#c0392b";
 const OFFLINE_MESSAGE = "Cannot reach the server or your session has expired. Check API_BASE and log in again.";
@@ -109,7 +109,6 @@ function getSavedAccount(key) {
 
 function clearSavedAccounts() {
   ACCOUNT_KEYS.forEach((k) => {
-    localStorage.removeItem(`${k}_account_id`);
     localStorage.removeItem(`${k}_account`);
   });
 }
@@ -118,16 +117,8 @@ function redirectToLogin() {
   // window.location.href = LOGIN_URL;
   return false;
 }
-
-/* ───────────── API / Auth ───────────── */
 let accountsReady = Promise.resolve();
 let refreshPromise = null;
-
-/*
- * Auth: the token lives in an HttpOnly cookie set by the server.
- * JS never reads, writes or deletes it. `credentials: "include"` makes the
- * browser attach it to every request automatically.
- */
 async function apiPost(path, payload = {}, { query, ensure = true } = {}) {
   if (ensure && !(await ensureAuthToken())) return null;
   const headers = { "Request-ID": requestId() };
@@ -145,7 +136,7 @@ async function apiPost(path, payload = {}, { query, ensure = true } = {}) {
 function ensureAuthToken() {
   refreshPromise ??= (async () => {
     try {
-      const res = await apiPost("/refresh", {}, { ensure: false });
+      const res = await apiPost("/check", {}, { ensure: false });
       if (res.ok) return true;
       console.error("Refresh failed:", res.status);
     } catch (err) {
@@ -157,28 +148,6 @@ function ensureAuthToken() {
   });
   return refreshPromise;
 }
-
-async function verifySession() {
-  if (!(await ensureAuthToken())) return false;
-  try {
-    const res = await apiPost("/check", {}, { ensure: false });
-    if (res.status === 401 || res.status === 403) {
-      console.error("Token invalid or expired");
-      return redirectToLogin();
-    }
-    if (!res.ok) {
-      console.error(`Session check failed (${res.status})`);
-      return false;
-    }
-    const data = await res.json();
-    // If /check refreshes the token, the server does it via Set-Cookie.
-    return data.status ? true : redirectToLogin();
-  } catch (err) {
-    console.error("Request failed:", err);
-    return false;
-  }
-}
-
 async function postVerify() {
   try {
     const res = await apiPost("/vrify");
@@ -203,10 +172,8 @@ function syncAccountIdsToStorage(data) {
     const first = Array.isArray(data[key]) ? data[key][0] : null;
     const id = first ? accountId(first) : null;
     if (id != null) {
-      localStorage.setItem(`${key}_account_id`, String(id));
       localStorage.setItem(`${key}_account`, JSON.stringify({ name: accountLabel(first), account_id: String(id) }));
     } else {
-      localStorage.removeItem(`${key}_account_id`);
       localStorage.removeItem(`${key}_account`);
     }
   });
@@ -505,7 +472,6 @@ function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, tex
   }
   const submitBtn = form.querySelector('[type="submit"]');
   let selectedFiles = [];
-
   function refresh() {
     const dt = new DataTransfer();
     selectedFiles.forEach((f) => dt.items.add(f));
@@ -573,8 +539,6 @@ function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, tex
     }
   });
 }
-
-/* ───────────── UI setup ───────────── */
 function initNavigation() {
   const navItems = document.querySelectorAll(".nav-item[data-target]");
   const pages = document.querySelectorAll(".page");
@@ -639,14 +603,8 @@ function initPostSelectors() {
 }
 
 function initLogout() {
-  // The HttpOnly cookie can't be deleted from JS, so the server clears it.
   $("logout")?.addEventListener("click", async () => {
     clearSavedAccounts();
-    try {
-      await apiPost("/logout", {}, { ensure: false });
-    } catch (err) {
-      console.error("Logout request failed:", err);
-    }
     redirectToLogin();
   });
 }
@@ -724,13 +682,10 @@ document.addEventListener("DOMContentLoaded", () => {
     buildFormData: buildPostFormData,
     successMessage: "Post submitted",
   });
-
-  // 2. Then talk to the server in the background.
-  accountsReady = verifySession()
+  accountsReady = ensureAuthToken()
     .then((ok) => (ok ? fetchAccounts() : {}))
     .then(setAccounts)
     .catch((err) => console.error("Startup failed:", err));
-
   const initial = window.location.hash.slice(1);
   if (initial && PAGE_TITLES[initial]) navigate(initial);
 });
