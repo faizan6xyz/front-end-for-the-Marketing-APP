@@ -1,4 +1,4 @@
-const API_BASE_URL = "https://floral-comparisons-prompt-steal.trycloudflare.com"; // production: "https://api.mysite.com/api"
+const API_BASE_URL = "https://thus-flow-photography-quickly.trycloudflare.com".trim().replace(/\/+$/, "");
 const SIGNUP_ENDPOINT = `${API_BASE_URL}/signup`;
 const GOOGLE_OAUTH_URL = `${API_BASE_URL}/auth/google`;
 const FACEBOOK_OAUTH_URL = `${API_BASE_URL}/auth/facebook`;

@@ -1,5 +1,5 @@
 "use strict";
-const API_BASE = "https://floral-comparisons-prompt-steal.trycloudflare.com".trim().replace(/\/+$/, "");
+const API_BASE = "https://thus-flow-photography-quickly.trycloudflare.com".trim().replace(/\/+$/, "");
 const LOGIN_URL = "http://127.0.0.1:5001/front_end/login/login.html";
 const ERROR_COLOR = "#c0392b";
 const OFFLINE_MESSAGE = "Cannot reach the server or your session has expired. Check API_BASE and log in again.";
@@ -99,18 +99,30 @@ const accountLabel = (a) => (a && typeof a === "object" ? (a.username || a.name 
 const requestId = () =>
   crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
-function getSavedAccount(key) {
+/* ───────────── Account storage ─────────────
+   <key>_account     -> JSON array of usernames, e.g. ["faizan","shop_page"]
+   <key>_<username>  -> account_id of that username
+*/
+function getSavedUsernames(key) {
   try {
-    return JSON.parse(localStorage.getItem(`${key}_account`)) || null;
+    const list = JSON.parse(localStorage.getItem(`${key}_account`));
+    return Array.isArray(list) ? list : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
+function getAccountId(key, username) {
+  return username ? localStorage.getItem(`${key}_${username}`) : null;
+}
+
+function removeSavedPlatform(key) {
+  getSavedUsernames(key).forEach((u) => localStorage.removeItem(`${key}_${u}`));
+  localStorage.removeItem(`${key}_account`);
+}
+
 function clearSavedAccounts() {
-  ACCOUNT_KEYS.forEach((k) => {
-    localStorage.removeItem(`${k}_account`);
-  });
+  ACCOUNT_KEYS.forEach(removeSavedPlatform);
 }
 
 function redirectToLogin() {
@@ -169,12 +181,19 @@ async function postVerify() {
 
 function syncAccountIdsToStorage(data) {
   ACCOUNT_KEYS.forEach((key) => {
-    const first = Array.isArray(data[key]) ? data[key][0] : null;
-    const id = first ? accountId(first) : null;
-    if (id != null) {
-      localStorage.setItem(`${key}_account`, JSON.stringify({ name: accountLabel(first), account_id: String(id) }));
-    } else {
-      localStorage.removeItem(`${key}_account`);
+    removeSavedPlatform(key); // drop stale username keys first
+
+    const usernames = [];
+    (Array.isArray(data[key]) ? data[key] : []).forEach((acct) => {
+      const id = accountId(acct);
+      if (id == null) return;
+      const username = String(accountLabel(acct));
+      localStorage.setItem(`${key}_${username}`, String(id));
+      usernames.push(username);
+    });
+
+    if (usernames.length) {
+      localStorage.setItem(`${key}_account`, JSON.stringify([...new Set(usernames)]));
     }
   });
 }
@@ -367,7 +386,8 @@ async function loadPlatform(key) {
   container.replaceChildren(el("p", "", LIST_VIEWS[cfg.kind].loadingText));
   try {
     await accountsReady;
-    const account_id = localStorage.getItem(`${key}_account_id`);
+    const username = getSavedUsernames(key)[0]; // first account by default
+    const account_id = getAccountId(key, username);
     if (!account_id) {
       container.replaceChildren(buildConnectBox(cfg.label, `/${key}/auth/login`));
       return;
@@ -444,8 +464,9 @@ function buildCampaignFormData(files) {
 
 function buildPostFormData(files) {
   const platform = fieldValue("platform-post");
-  // Use the account picked in the dropdown; fall back to the saved one.
-  const account = fieldValue("accounts") || getSavedAccount(platform)?.account_id;
+  // Use the username picked in the dropdown; fall back to the first saved one.
+  const username = fieldValue("accounts") || getSavedUsernames(platform)[0];
+  const account = getAccountId(platform, username);
   if (!account) {
     alert(`No ${platform || "platform"} account connected`);
     return null;
@@ -453,7 +474,7 @@ function buildPostFormData(files) {
   const fd = new FormData();
   fd.append("platform", platform);
   fd.append("post_type", fieldValue("postType"));
-  fd.append("username", account);
+  fd.append("username", account); // sends the account_id, as before
   files.forEach((file) => fd.append("file", file));
   return fd;
 }
@@ -590,7 +611,8 @@ function initPostSelectors() {
   function update() {
     const platform = platformSelect?.value;
     updateOptions(postTypeSelect, POST_TYPES[platform] || [], (t) => t.value, (t) => t.label);
-    updateOptions(accountSelect, accountsData[platform] || [], accountId, accountLabel);
+    // Option value is the username, so the account_id can be looked up from storage.
+    updateOptions(accountSelect, accountsData[platform] || [], accountLabel, accountLabel);
   }
 
   platformSelect?.addEventListener("change", update);
