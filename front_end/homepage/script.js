@@ -99,10 +99,6 @@ const accountLabel = (a) => (a && typeof a === "object" ? (a.username || a.name 
 const requestId = () =>
   crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
-/* ───────────── Account storage ─────────────
-   <key>_account     -> JSON array of usernames, e.g. ["faizan","shop_page"]
-   <key>_<username>  -> account_id of that username
-*/
 function getSavedUsernames(key) {
   try {
     const list = JSON.parse(localStorage.getItem(`${key}_account`));
@@ -114,6 +110,37 @@ function getSavedUsernames(key) {
 
 function getAccountId(key, username) {
   return username ? localStorage.getItem(`${key}_${username}`) : null;
+}
+
+/**
+ * Fills every <select class="account-select" data-platform="..."> with the
+ * saved accounts of that platform. Option text = username, option value = account_id.
+ */
+function populateAccountSelects() {
+  document.querySelectorAll(".account-select").forEach((select) => {
+    const platform = select.dataset.platform;
+    if (!platform) return;
+
+    const previous = select.value; // keep the user's choice across refreshes
+    const usernames = getSavedUsernames(platform);
+
+    if (!usernames.length) {
+      const empty = el("option", "", "No account connected");
+      empty.value = "";
+      select.replaceChildren(empty);
+      return;
+    }
+
+    select.replaceChildren(
+      ...usernames.map((username) => {
+        const option = el("option", "", username);
+        option.value = getAccountId(platform, username) ?? "";
+        return option;
+      })
+    );
+
+    if ([...select.options].some((o) => o.value === previous)) select.value = previous;
+  });
 }
 
 function removeSavedPlatform(key) {
@@ -202,6 +229,7 @@ async function fetchAccounts() {
   const json = await postVerify();
   if (!json?.data) return {}; // keep saved accounts if the request failed
   syncAccountIdsToStorage(json.data);
+  populateAccountSelects(); // refresh every dropdown with the synced accounts
   return json.data;
 }
 
@@ -386,8 +414,9 @@ async function loadPlatform(key) {
   container.replaceChildren(el("p", "", LIST_VIEWS[cfg.kind].loadingText));
   try {
     await accountsReady;
-    const username = getSavedUsernames(key)[0]; // first account by default
-    const account_id = getAccountId(key, username);
+    // Use the account picked in this platform's dropdown; fall back to the first saved one.
+    const select = document.querySelector(`.account-select[data-platform="${key}"]`);
+    const account_id = select?.value || getAccountId(key, getSavedUsernames(key)[0]);
     if (!account_id) {
       container.replaceChildren(buildConnectBox(cfg.label, `/${key}/auth/login`));
       return;
@@ -464,9 +493,9 @@ function buildCampaignFormData(files) {
 
 function buildPostFormData(files) {
   const platform = fieldValue("platform-post");
-  // Use the username picked in the dropdown; fall back to the first saved one.
-  const username = fieldValue("accounts") || getSavedUsernames(platform)[0];
-  const account = getAccountId(platform, username);
+  // The #accounts select's value is the account_id; fall back to the first saved account.
+  const account =
+    fieldValue("accounts") || getAccountId(platform, getSavedUsernames(platform)[0]);
   if (!account) {
     alert(`No ${platform || "platform"} account connected`);
     return null;
@@ -595,33 +624,39 @@ function initPostSelectors() {
   const platformSelect = $("platform-post");
   const postTypeSelect = $("postType");
   const accountSelect = $("accounts");
-  let accountsData = {};
-
-  function updateOptions(select, items, getValue, getLabel) {
-    if (!select) return;
-    select.replaceChildren(
-      ...items.map((item) => {
-        const o = el("option", "", getLabel(item));
-        o.value = getValue(item);
-        return o;
-      })
-    );
-  }
 
   function update() {
     const platform = platformSelect?.value;
-    updateOptions(postTypeSelect, POST_TYPES[platform] || [], (t) => t.value, (t) => t.label);
-    // Option value is the username, so the account_id can be looked up from storage.
-    updateOptions(accountSelect, accountsData[platform] || [], accountLabel, accountLabel);
+    if (postTypeSelect) {
+      postTypeSelect.replaceChildren(
+        ...(POST_TYPES[platform] || []).map((t) => {
+          const o = el("option", "", t.label);
+          o.value = t.value;
+          return o;
+        })
+      );
+    }
+    if (accountSelect) {
+      accountSelect.dataset.platform = platform; // tell populateAccountSelects which platform to use
+      populateAccountSelects();
+    }
   }
 
   platformSelect?.addEventListener("change", update);
   update();
 
-  return (data) => {
-    accountsData = data;
-    update();
-  };
+  return update; // called after accounts load; the data argument is not needed anymore
+}
+
+function initAccountSelectChange() {
+  // Reload a platform page when the user picks a different account in its dropdown.
+  document.addEventListener("change", (e) => {
+    const sel = e.target;
+    if (!(sel instanceof HTMLSelectElement)) return;
+    if (!sel.matches(".account-select[data-platform]")) return;
+    if (sel.id === "accounts") return; // post-page select doesn't load a feed
+    if (PLATFORMS[sel.dataset.platform]) loadPlatform(sel.dataset.platform);
+  });
 }
 
 function initLogout() {
@@ -631,7 +666,6 @@ function initLogout() {
   });
 }
 
-// Multi-selects: one shared outside-click listener instead of one per widget.
 function initMultiSelects() {
   document.querySelectorAll(".multi-select").forEach((root) => {
     const optionsBox = root.querySelector(".multi-select-options");
@@ -678,9 +712,13 @@ function initComplaintForm() {
 
 /* ───────────── Bootstrap ───────────── */
 document.addEventListener("DOMContentLoaded", () => {
-  // 1. Wire up the UI first, so clicks work even if the server is down.
+  // 1. Fill dropdowns from the localStorage cache so they show immediately.
+  populateAccountSelects();
+
+  // 2. Wire up the UI first, so clicks work even if the server is down.
   const navigate = initNavigation();
   const setAccounts = initPostSelectors();
+  initAccountSelectChange();
   initLogout();
   initMultiSelects();
   initComplaintForm();
@@ -704,10 +742,13 @@ document.addEventListener("DOMContentLoaded", () => {
     buildFormData: buildPostFormData,
     successMessage: "Post submitted",
   });
+
+  // 3. Sync accounts from the server (fetchAccounts also refreshes the dropdowns).
   accountsReady = ensureAuthToken()
     .then((ok) => (ok ? fetchAccounts() : {}))
     .then(setAccounts)
     .catch((err) => console.error("Startup failed:", err));
+
   const initial = window.location.hash.slice(1);
   if (initial && PAGE_TITLES[initial]) navigate(initial);
-});
+}); 
