@@ -21,7 +21,6 @@
   --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-
 /*  Base  */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -142,6 +141,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .panel-header h2 { font-size: 16px; font-weight: 600; }
 .info { margin: 0; font-size: 13px; color: var(--ink-3); }
 
+/*  Account dropdown in feed headers  */
+.account-bar { display: flex; align-items: center; gap: 8px; }
+.account-bar label { font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.account-bar select { width: auto; min-width: 180px; max-width: 260px; }
+
 /*  Stat tiles (dashboard)  */
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; width: 100%; margin-bottom: 18px; }
 .stat {
@@ -172,8 +176,30 @@ select:focus, input[type="text"]:focus, textarea:focus {
 }
 textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
 
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 18px; }
+/* Plain single-line input (caption / comment / message) */
+.textinput { width: 100%; }
+
+.form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 18px; }
 .form-grid .wide { grid-column: 1 / -1; }
+
+/*  Automation toggle + conditional fields  */
+.automation-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.automation-title { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+
+/* The JS toggles inline display: "none" when off, "" (this rule) when on. */
+#automation-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
 
 .primary-btn, .sentbotton, .connect-btn {
   padding: 10px 18px;
@@ -183,10 +209,11 @@ textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
   color: #fff;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s, transform 0.1s;
+  transition: background 0.15s, transform 0.1s, opacity 0.15s;
 }
 .primary-btn:hover, .sentbotton:hover, .connect-btn:hover { background: var(--brand-hover); }
 .primary-btn:active, .sentbotton:active, .connect-btn:active { transform: translateY(1px); }
+.primary-btn:disabled, .connect-btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
 .form-actions { display: flex; justify-content: flex-end; margin-top: 18px; }
 
 /*  Multi-select  */
@@ -240,39 +267,69 @@ textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
   color: var(--ink-2);
   font-size: 13px;
 }
+.file-list li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-list button { border: 0; background: transparent; color: var(--ink-3); cursor: pointer; font-size: 14px; }
 .file-list button:hover { color: var(--danger); }
 
-/*  Post cards (Instagram / LinkedIn)  */
+/*  Post cards (all social platforms)  */
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
-#hello_insta, #hello_linkedin, #hello_gmail, #hello_whatsapp { min-height: 260px; }
-#hello_insta:has(.ig-connect-box), #hello_linkedin:has(.ig-connect-box), #hello_gmail:has(.ig-connect-box), #hello_whatsapp:has(.ig-connect-box) {
+#hello_insta, #hello_x, #hello_pinterest, #hello_youtube, #hello_threads, #hello_gmail, #hello_whatsapp { min-height: 260px; }
+:is(#hello_insta, #hello_x, #hello_pinterest, #hello_youtube, #hello_threads, #hello_gmail, #hello_whatsapp):has(.ig-connect-box) {
   display: flex; align-items: center; justify-content: center;
 }
 
-.insta-card, .linkedin-card {
+:is(.insta-card, .x-card, .pinterest-card, .youtube-card, .threads-card) {
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
-.insta-card img, .linkedin-card img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: var(--surface-2); }
-.insta-card .body, .linkedin-card .body { padding: 14px; }
+:is(.insta-card, .x-card, .pinterest-card, .youtube-card, .threads-card) img {
+  display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: var(--surface-2);
+}
+:is(.insta-card, .x-card, .pinterest-card, .youtube-card, .threads-card) .body { padding: 14px; }
+
 .caption {
   margin: 0 0 10px;
   color: var(--ink-2);
-  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: scroll;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .stats { display: flex; gap: 14px; color: var(--ink-3); font-size: 13px; }
 .stats span { display: inline-flex; align-items: center; gap: 5px; }
 .stats .label { color: var(--ink-2); font-weight: 600; }
 
-/* Analysis toggle */
+/*  Workflow (comment + message) on post cards  */
+.workflow { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.workflow-row { margin: 0; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.workflow-row .label { font-weight: 600; }
+.workflow-field { display: flex; flex-direction: column; gap: 4px; }
+.workflow-field .label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.workflow-actions { display: flex; gap: 8px; }
+.workflow-error { margin: 0; min-height: 0; font-size: 12px; color: var(--danger); }
+.workflow-error:empty { display: none; }
+.workflow-btn {
+  align-self: flex-start;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+}
+.workflow-btn:hover { background: var(--brand-hover); }
+.workflow-btn:disabled { opacity: 0.55; cursor: wait; }
+.workflow-btn.secondary { background: transparent; color: var(--ink-2); border: 1px solid var(--line); }
+.workflow-btn.secondary:hover { background: var(--surface-2); }
+
+/* Analysis toggle (also used by the Automation toggle) */
 .post-toggle-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .post-toggle-title { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-right: auto; }
 .post-toggle-status { min-width: 24px; font-size: 13px; color: var(--ink-3); }
-.post-toggle { position: relative; display: inline-block; width: 38px; height: 22px; }
+.post-toggle { position: relative; display: inline-block; width: 38px; height: 22px; flex-shrink: 0; }
 .post-toggle input { opacity: 0; width: 0; height: 0; }
 .post-toggle-slider { position: absolute; inset: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: background 0.2s; }
 .post-toggle-slider::before {
@@ -293,7 +350,7 @@ textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
   border-radius: var(--radius);
 }
 .gmail-card .header, .whatsapp-card .header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-.gmail-card .to, .whatsapp-card .to { font-weight: 600; }
+.gmail-card .From, .whatsapp-card .From { font-weight: 600; overflow-wrap: anywhere; }
 .gmail-card .date, .whatsapp-card .date { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
 .gmail-card .subject, .gmail-card .body, .whatsapp-card .body { margin: 0 0 6px; color: var(--ink); }
 .gmail-card .snippet { margin: 0 0 8px; color: var(--ink-3); }
@@ -332,6 +389,12 @@ textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
   #logout { width: auto; }
   .search-box input { width: 120px; }
   .multi-select { width: 100%; }
+
+  .form-grid { grid-template-columns: 1fr; }
+  #automation-fields { grid-template-columns: 1fr; }
+  .panel-header { flex-wrap: wrap; }
+  .account-bar { width: 100%; }
+  .account-bar select { flex: 1; max-width: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
