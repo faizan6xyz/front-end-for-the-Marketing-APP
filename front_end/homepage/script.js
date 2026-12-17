@@ -3,82 +3,30 @@ const API_BASE = "https://thus-flow-photography-quickly.trycloudflare.com".trim(
 const LOGIN_URL = "http://127.0.0.1:5001/front_end/login/login.html";
 const ERROR_COLOR = "#c0392b";
 const OFFLINE_MESSAGE = "Cannot reach the server or your session has expired. Check API_BASE and log in again.";
+const MAX_TOTAL_MB = 50;
+const MAX_TOTAL_BYTES = MAX_TOTAL_MB * 1024 * 1024;
 const PAGE_TITLES = {
-  dashboard: "Dashboard",
-  instagram: "Instagram",
-  whatsapp: "Whatsapp",
-  gmail: "Gmail",
-  youtube: "Youtube",
-  pinterest: "Pinterest",
-  x: "X",
-  threads: "Threads",
-  post: "Post",
-  campaign: "Campaign",
-  settings: "Settings",
-  complaint: "Issue",
+  dashboard: "Dashboard", instagram: "Instagram", whatsapp: "Whatsapp", gmail: "Gmail", youtube: "Youtube", pinterest: "Pinterest", x: "X", threads: "Threads", post: "Post", campaign: "Campaign", settings: "Settings", complaint: "Issue",
 };
 const SETTINGS_CATEGORIES = [
-  { key: "threads", label: "Threads" },
-  { key: "pinterest", label: "Pinterest" },
-  { key: "x", label: "X" },
-  { key: "youtube", label: "Youtube" },
-  { key: "instagram", label: "Instagram" },
-  { key: "whatsapp", label: "WhatsApp" },
-  { key: "gmail", label: "Gmail" },
-  { key: "drive", label: "Drive" },
+  { key: "threads", label: "Threads" }, { key: "pinterest", label: "Pinterest" }, { key: "x", label: "X" }, { key: "youtube", label: "Youtube" }, { key: "instagram", label: "Instagram" }, { key: "whatsapp", label: "WhatsApp" }, { key: "gmail", label: "Gmail" }, { key: "drive", label: "Drive" },
 ];
 const ACCOUNT_KEYS = SETTINGS_CATEGORIES.map((c) => c.key);
 const POST_TYPES = {
   instagram: [
-    { value: "video", label: "Video" },
-    { value: "photo", label: "Photo" },
-    { value: "carousel", label: "Carousel" },
-    { value: "story", label: "Story" },
-    { value: "reel", label: "Reel" },
-  ],
-  youtube: [{ value: "short", label: "Short" }],
-  x: [
-    { value: "text", label: "Text Post" },
-    { value: "photo", label: "Photo" },
-    { value: "video", label: "Video" },
-  ],
-  pinterest: [
-    { value: "image", label: "Image Pin" },
-    { value: "video", label: "Video Pin" },
-    { value: "carousel", label: "Carousel Pin" },
-  ],
-  threads: [
-    { value: "text", label: "Text Post" },
-    { value: "image", label: "Image Post" },
-    { value: "video", label: "Video Post" },
-    { value: "carousel", label: "Carousel" },
-  ],
+    { value: "video", label: "Video" },   { value: "photo", label: "Photo" },   { value: "carousel", label: "Carousel" },   { value: "story", label: "Story" },   { value: "reel", label: "Reel" }, ], youtube: [{ value: "short", label: "Short" }], x: [
+    { value: "text", label: "Text Post" },   { value: "photo", label: "Photo" },   { value: "video", label: "Video" }, ], pinterest: [
+    { value: "image", label: "Image Pin" },   { value: "video", label: "Video Pin" },   { value: "carousel", label: "Carousel Pin" }, ], threads: [
+    { value: "text", label: "Text Post" },   { value: "image", label: "Image Post" },   { value: "video", label: "Video Post" },   { value: "carousel", label: "Carousel" }, ],
 };
 const PLATFORMS = {
-  instagram: { label: "Instagram", containerId: "hello_insta", endpoint: "/instagram/posts/", kind: "posts", cardClass: "insta-card" },
-  gmail: { label: "Gmail", containerId: "hello_gmail", endpoint: "/gmail/messages/", kind: "messages", cardClass: "gmail-card", toField: "from" },
-  whatsapp: { label: "WhatsApp", containerId: "hello_whatsapp", endpoint: "/whatsapp/sent/", kind: "messages", cardClass: "whatsapp-card", toField: "from" },
-  x: { label: "X", containerId: "hello_x", endpoint: "/x/posts/", kind: "posts", cardClass: "x-card" },
-  pinterest: { label: "Pinterest", containerId: "hello_pinterest", endpoint: "/pinterest/pins/", kind: "posts", cardClass: "pinterest-card" },
-  youtube: { label: "YouTube", containerId: "hello_youtube", endpoint: "/youtube/shorts/", kind: "posts", cardClass: "youtube-card" },
-  threads: { label: "Threads", containerId: "hello_threads", endpoint: "/threads/posts/", kind: "posts", cardClass: "threads-card" },
+  instagram: { label: "Instagram", containerId: "hello_insta", endpoint: "/instagram/posts/", kind: "posts", cardClass: "insta-card" }, gmail: { label: "Gmail", containerId: "hello_gmail", endpoint: "/gmail/messages/", kind: "messages", cardClass: "gmail-card", toField: "from" }, whatsapp: { label: "WhatsApp", containerId: "hello_whatsapp", endpoint: "/whatsapp/sent/", kind: "messages", cardClass: "whatsapp-card", toField: "from" }, x: { label: "X", containerId: "hello_x", endpoint: "/x/posts/", kind: "posts", cardClass: "x-card" }, pinterest: { label: "Pinterest", containerId: "hello_pinterest", endpoint: "/pinterest/pins/", kind: "posts", cardClass: "pinterest-card" }, youtube: { label: "YouTube", containerId: "hello_youtube", endpoint: "/youtube/shorts/", kind: "posts", cardClass: "youtube-card" }, threads: { label: "Threads", containerId: "hello_threads", endpoint: "/threads/posts/", kind: "posts", cardClass: "threads-card" },
 };
-
 const LIST_VIEWS = {
   posts: {
-    listKey: "posts",
-    loadingText: "Loading posts…",
-    emptyText: "No posts found.",
-    build: (item, cfg) => buildSocialCard(item, cfg),
-  },
-  messages: {
-    listKey: "messages",
-    loadingText: "Loading messages…",
-    emptyText: "No sent messages found.",
-    build: (item, cfg) => buildMessageCard(item, cfg),
-  },
+    listKey: "posts",   loadingText: "Loading posts…",   emptyText: "No posts found.",   build: (item, cfg) => buildSocialCard(item, cfg), }, messages: {
+    listKey: "messages",   loadingText: "Loading messages…",   emptyText: "No sent messages found.",   build: (item, cfg) => buildMessageCard(item, cfg), },
 };
-
 /* ───────────── Helpers ───────────── */
 const $ = (id) => document.getElementById(id);
 const fieldValue = (id) => $(id)?.value.trim() ?? "";
@@ -98,20 +46,17 @@ const accountId = (a) => (a && typeof a === "object" ? (a.account_id ?? a.id) : 
 const accountLabel = (a) => (a && typeof a === "object" ? (a.username || a.name || a.id || a.account_id) : a);
 const requestId = () =>
   crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-
 function getSavedUsernames(key) {
   try {
     const list = JSON.parse(localStorage.getItem(`${key}_account`));
     return Array.isArray(list) ? list : [];
   } catch {
     return [];
-  }
+  } 
 }
-
 function getAccountId(key, username) {
   return username ? localStorage.getItem(`${key}_${username}`) : null;
 }
-
 /**
  * Fills every <select class="account-select" data-platform="..."> with the
  * saved accounts of that platform. Option text = username, option value = account_id.
@@ -120,17 +65,14 @@ function populateAccountSelects() {
   document.querySelectorAll(".account-select").forEach((select) => {
     const platform = select.dataset.platform;
     if (!platform) return;
-
     const previous = select.value; // keep the user's choice across refreshes
     const usernames = getSavedUsernames(platform);
-
     if (!usernames.length) {
       const empty = el("option", "", "No account connected");
       empty.value = "";
       select.replaceChildren(empty);
       return;
     }
-
     select.replaceChildren(
       ...usernames.map((username) => {
         const option = el("option", "", username);
@@ -138,22 +80,18 @@ function populateAccountSelects() {
         return option;
       })
     );
-
     if ([...select.options].some((o) => o.value === previous)) select.value = previous;
   });
 }
-
 function removeSavedPlatform(key) {
   getSavedUsernames(key).forEach((u) => localStorage.removeItem(`${key}_${u}`));
   localStorage.removeItem(`${key}_account`);
 }
-
 function clearSavedAccounts() {
   ACCOUNT_KEYS.forEach(removeSavedPlatform);
 }
-
 function redirectToLogin() {
-  // window.location.href = LOGIN_URL;
+  window.location.href = LOGIN_URL;
   return false;
 }
 let accountsReady = Promise.resolve();
@@ -171,7 +109,6 @@ async function apiPost(path, payload = {}, { query, ensure = true } = {}) {
   const qs = query ? `?${new URLSearchParams(query)}` : "";
   return fetch(`${API_BASE}${path}${qs}`, { method: "POST", credentials: "include", headers, body });
 }
-
 function ensureAuthToken() {
   refreshPromise ??= (async () => {
     try {
@@ -205,11 +142,9 @@ async function postVerify() {
     return null;
   }
 }
-
 function syncAccountIdsToStorage(data) {
   ACCOUNT_KEYS.forEach((key) => {
     removeSavedPlatform(key); // drop stale username keys first
-
     const usernames = [];
     (Array.isArray(data[key]) ? data[key] : []).forEach((acct) => {
       const id = accountId(acct);
@@ -218,21 +153,18 @@ function syncAccountIdsToStorage(data) {
       localStorage.setItem(`${key}_${username}`, String(id));
       usernames.push(username);
     });
-
     if (usernames.length) {
       localStorage.setItem(`${key}_account`, JSON.stringify([...new Set(usernames)]));
     }
   });
 }
-
 async function fetchAccounts() {
   const json = await postVerify();
   if (!json?.data) return {}; // keep saved accounts if the request failed
   syncAccountIdsToStorage(json.data);
-  populateAccountSelects(); // refresh every dropdown with the synced accounts
+  populateAccountSelects(); // refresh every dropdown (feeds, post, campaign)
   return json.data;
 }
-
 /* ───────────── Connect buttons ───────────── */
 async function loginRequest(loginRoute, label = "Account") {
   try {
@@ -255,7 +187,6 @@ async function loginRequest(loginRoute, label = "Account") {
     alert(`${label} login failed: ${err.message}`);
   }
 }
-
 function buildConnectButton({ label, loginRoute, text, extraClass = "" }) {
   const button = el("button", `connect-btn ${extraClass}`.trim(), text);
   button.type = "button";
@@ -269,13 +200,11 @@ function buildConnectButton({ label, loginRoute, text, extraClass = "" }) {
   });
   return button;
 }
-
 function buildConnectBox(label, loginRoute) {
   const box = el("div", "ig-connect-box");
   box.append(el("p", "", `No ${label} account connected`), buildConnectButton({ label, loginRoute, text: `Connect ${label}` }));
   return box;
 }
-
 /* ───────────── Cards ───────────── */
 function buildSocialCard(post, { cardClass, onSaved } = {}) {
   const card = el("div", cardClass);
@@ -297,7 +226,6 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
   body.append(el("p", "caption", post.caption || ""), stats);
   const wf = el("div", "workflow");
   const hasWorkflow = () => !!(post.workflow && (post.workflow.comment || post.workflow.message));
-
   function renderView() {
     wf.replaceChildren();
     if (hasWorkflow()) {
@@ -313,7 +241,6 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
     btn.addEventListener("click", renderForm);
     wf.appendChild(btn);
   }
-
   function makeField(labelText, value) {
     const wrap = el("label", "workflow-field");
     const input = document.createElement("input");
@@ -324,7 +251,6 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
     wrap.append(el("span", "label", labelText), input);
     return { wrap, input };
   }
-
   function renderForm() {
     wf.replaceChildren();
     const commentField = makeField("Comment", post.workflow?.comment);
@@ -366,32 +292,27 @@ function buildSocialCard(post, { cardClass, onSaved } = {}) {
     wf.append(commentField.wrap, messageField.wrap, error, actions);
     commentField.input.focus();
   }
-
   renderView();
   body.appendChild(wf);
   card.appendChild(body);
   return card;
 }
-
 function buildMessageCard(msg, { cardClass, toField = "from" }) {
   const card = el("div", cardClass);
   const header = el("div", "header");
   header.append(
-    el("span", "From", `From: ${msg[toField] || "Unknown"}`),
-    el("span", "date", msg.sent_at ? new Date(msg.sent_at).toLocaleString() : "")
+    el("span", "From", `From: ${msg[toField] || "Unknown"}`),   el("span", "date", msg.sent_at ? new Date(msg.sent_at).toLocaleString() : "")
   );
   const bodyText = el("p", msg.subject !== undefined ? "subject" : "body", msg.subject || msg.text || "(no content)");
   const status = el("span");
   status.append(el("span", "label", "Status:"), ` ${msg.status || "Received"}`);
   const stats = el("div", "stats");
   stats.appendChild(status);
-
   card.append(header, bodyText);
   if (msg.snippet) card.appendChild(el("p", "snippet", msg.snippet));
   card.appendChild(stats);
   return card;
 }
-
 /* ───────────── Page loaders ───────────── */
 async function renderCards(container, res, cfg) {
   const view = LIST_VIEWS[cfg.kind];
@@ -403,7 +324,6 @@ async function renderCards(container, res, cfg) {
   }
   container.replaceChildren(...items.map((item) => view.build(item, cfg)));
 }
-
 async function loadPlatform(key) {
   const cfg = PLATFORMS[key];
   const container = $(cfg.containerId);
@@ -433,7 +353,6 @@ async function loadPlatform(key) {
     console.error(`Error loading ${key}:`, err);
   }
 }
-
 async function loadSettings() {
   const container = $("settings-accounts");
   if (!container) {
@@ -478,11 +397,17 @@ async function loadSettings() {
   });
   container.replaceChildren(...sections);
 }
-
 /* ───────────── Upload forms ───────────── */
 function buildCampaignFormData(files) {
+  const platform = fieldValue("platform-campaign");
+  const account = fieldValue("accounts-campaign") || getAccountId(platform, getSavedUsernames(platform)[0]);
+  if (!account) {
+    alert(`No ${platform || "platform"} account connected`);
+    return null;
+  }
   const fd = new FormData();
-  fd.append("platform", fieldValue("platform-campaign"));
+  fd.append("platform", platform);
+  fd.append("username", account);
   fd.append("campaign_name", fieldValue("captt-campaign-cname"));
   fd.append("body", fieldValue("captt-campaign-text"));
   fd.append("target", JSON.stringify(splitList(fieldValue("captt-campaign-to"))));
@@ -490,27 +415,31 @@ function buildCampaignFormData(files) {
   files.forEach((file) => fd.append("file", file));
   return fd;
 }
-
 function buildPostFormData(files) {
   const platform = fieldValue("platform-post");
   // The #accounts select's value is the account_id; fall back to the first saved account.
-  const account =
-    fieldValue("accounts") || getAccountId(platform, getSavedUsernames(platform)[0]);
+  const account = fieldValue("accounts") || getAccountId(platform, getSavedUsernames(platform)[0]);
   if (!account) {
     alert(`No ${platform || "platform"} account connected`);
     return null;
   }
+  const automation = $("automation-toggle")?.checked ?? false;
   const fd = new FormData();
   fd.append("platform", platform);
   fd.append("post_type", fieldValue("postType"));
-  fd.append("username", account); // sends the account_id, as before
+  fd.append("username", account);
+  fd.append("caption", fieldValue("caption1")); // empty string if blank
+  fd.append("automation", automation ? "true" : "false");
+  // Hidden (automation off) or blank fields are sent as empty strings.
+  fd.append("comment", automation ? fieldValue("comment") : "");
+  fd.append("message", automation ? fieldValue("message") : "");
   files.forEach((file) => fd.append("file", file));
   return fd;
 }
-
 const buildPostEndpoint = () => `/${fieldValue("platform-post")}/upload/${fieldValue("postType")}`;
-
-function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, textId, endpoint, buildFormData, successMessage }) {
+function initDropzoneUploader({
+  dropZoneId, fileInputId, formId, fileListId, textId, platformSelectId, accountSelectId, endpoint, buildFormData, successMessage,
+}) {
   const dropZone = $(dropZoneId);
   const fileInput = $(fileInputId);
   const form = $(formId);
@@ -520,13 +449,24 @@ function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, tex
     console.warn("Uploader init skipped, missing element for:", dropZoneId);
     return;
   }
+  // Show the connected accounts (usernames) of the selected platform.
+  const platformSelect = $(platformSelectId);
+  const accountSelect = $(accountSelectId);
+  function syncAccounts() {
+    if (!platformSelect || !accountSelect) return;
+    accountSelect.classList.add("account-select");
+    accountSelect.dataset.platform = platformSelect.value;
+    populateAccountSelects(); // reads `${platform}_account` and `${platform}_${username}`
+  }
+  platformSelect?.addEventListener("change", syncAccounts);
+  syncAccounts();
   const submitBtn = form.querySelector('[type="submit"]');
   let selectedFiles = [];
+  const totalSize = () => selectedFiles.reduce((sum, f) => sum + f.size, 0);
   function refresh() {
     const dt = new DataTransfer();
     selectedFiles.forEach((f) => dt.items.add(f));
     fileInput.files = dt.files;
-
     fileListEl.replaceChildren(
       ...selectedFiles.map((file, index) => {
         const li = document.createElement("li");
@@ -541,16 +481,27 @@ function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, tex
         return li;
       })
     );
-    textForFile.textContent = selectedFiles.length ? `${selectedFiles.length} file(s) selected` : "Drag & drop media for the upload";
+    textForFile.textContent = selectedFiles.length
+      ? `${selectedFiles.length} file(s) selected (${(totalSize() / 1024 / 1024).toFixed(1)} / ${MAX_TOTAL_MB} MB)`
+      : `Drag & drop media for the upload (max ${MAX_TOTAL_MB} MB total)`;
   }
-
   function addFiles(newFiles) {
+    let total = totalSize();
+    const rejected = [];
     for (const file of newFiles) {
-      if (!selectedFiles.some((f) => f.name === file.name && f.size === file.size)) selectedFiles.push(file);
+      if (selectedFiles.some((f) => f.name === file.name && f.size === file.size)) continue;
+      if (total + file.size > MAX_TOTAL_BYTES) {
+        rejected.push(file.name);
+        continue;
+      }
+      selectedFiles.push(file);
+      total += file.size;
+    }
+    if (rejected.length) {
+      alert(`Total file size can't exceed ${MAX_TOTAL_MB} MB. Not added:\n${rejected.join("\n")}`);
     }
     refresh();
   }
-
   dropZone.addEventListener("click", (e) => {
     // Ignore clicks on the file list and on the input itself.
     if (e.target !== fileInput && !e.target.closest(`#${fileListId}`)) fileInput.click();
@@ -566,7 +517,6 @@ function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, tex
     addFiles(e.dataTransfer.files);
   });
   fileInput.addEventListener("change", () => addFiles(fileInput.files));
-
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (submitBtn?.disabled) return;
@@ -588,26 +538,24 @@ function initDropzoneUploader({ dropZoneId, fileInputId, formId, fileListId, tex
       if (submitBtn) submitBtn.disabled = false;
     }
   });
+  refresh();
 }
 function initNavigation() {
   const navItems = document.querySelectorAll(".nav-item[data-target]");
   const pages = document.querySelectorAll(".page");
   const pageTitle = $("page-title");
-
   function showPage(target) {
     pages.forEach((page) => page.classList.toggle("active", page.id === `page-${target}`));
     navItems.forEach((item) => item.classList.toggle("active", item.dataset.target === target));
     if (pageTitle && PAGE_TITLES[target]) pageTitle.textContent = PAGE_TITLES[target];
     history.replaceState(null, "", `#${target}`);
   }
-
   // Show the page right away, then load its data (also used for deep links like #instagram).
   function navigate(target) {
     showPage(target);
     if (target === "settings") loadSettings();
     else if (PLATFORMS[target]) loadPlatform(target);
   }
-
   navItems.forEach((item) =>
     item.addEventListener("click", (e) => {
       e.preventDefault(); // stops <a href="#"> from resetting the hash
@@ -616,56 +564,52 @@ function initNavigation() {
   );
   $("relogin-btn")?.addEventListener("click", () => showPage("dashboard"));
   document.querySelector(".support-btn")?.addEventListener("click", () => showPage("complaint"));
-
   return navigate;
 }
-
 function initPostSelectors() {
   const platformSelect = $("platform-post");
   const postTypeSelect = $("postType");
-  const accountSelect = $("accounts");
-
   function update() {
     const platform = platformSelect?.value;
-    if (postTypeSelect) {
-      postTypeSelect.replaceChildren(
-        ...(POST_TYPES[platform] || []).map((t) => {
-          const o = el("option", "", t.label);
-          o.value = t.value;
-          return o;
-        })
-      );
-    }
-    if (accountSelect) {
-      accountSelect.dataset.platform = platform; // tell populateAccountSelects which platform to use
-      populateAccountSelects();
-    }
+    if (!postTypeSelect) return;
+    postTypeSelect.replaceChildren(
+      ...(POST_TYPES[platform] || []).map((t) => {
+        const o = el("option", "", t.label);
+        o.value = t.value;
+        return o;
+      })
+    );
   }
-
   platformSelect?.addEventListener("change", update);
   update();
-
-  return update; // called after accounts load; the data argument is not needed anymore
 }
-
+// Comment + message inputs are only visible while the automation toggle is on.
+function initAutomationToggle() {
+  const toggle = $("automation-toggle");
+  const fields = $("automation-fields");
+  if (!toggle || !fields) return;
+  const apply = () => {
+    fields.style.display = toggle.checked ? "" : "none";
+  };
+  toggle.addEventListener("change", apply);
+  apply();
+}
 function initAccountSelectChange() {
   // Reload a platform page when the user picks a different account in its dropdown.
   document.addEventListener("change", (e) => {
     const sel = e.target;
     if (!(sel instanceof HTMLSelectElement)) return;
     if (!sel.matches(".account-select[data-platform]")) return;
-    if (sel.id === "accounts") return; // post-page select doesn't load a feed
+    if (sel.closest("form")) return; // post/campaign selects don't load a feed
     if (PLATFORMS[sel.dataset.platform]) loadPlatform(sel.dataset.platform);
   });
 }
-
 function initLogout() {
   $("logout")?.addEventListener("click", async () => {
     clearSavedAccounts();
     redirectToLogin();
   });
 }
-
 function initMultiSelects() {
   document.querySelectorAll(".multi-select").forEach((root) => {
     const optionsBox = root.querySelector(".multi-select-options");
@@ -685,7 +629,6 @@ function initMultiSelects() {
     });
   });
 }
-
 function initComplaintForm() {
   const form = $("complaintForm");
   const status = $("complaint-status");
@@ -709,46 +652,26 @@ function initComplaintForm() {
     }
   });
 }
-
 /* ───────────── Bootstrap ───────────── */
 document.addEventListener("DOMContentLoaded", () => {
   // 1. Fill dropdowns from the localStorage cache so they show immediately.
   populateAccountSelects();
-
   // 2. Wire up the UI first, so clicks work even if the server is down.
   const navigate = initNavigation();
-  const setAccounts = initPostSelectors();
+  initPostSelectors();
+  initAutomationToggle();
   initAccountSelectChange();
   initLogout();
   initMultiSelects();
   initComplaintForm();
   initDropzoneUploader({
-    dropZoneId: "dropZone-campaign",
-    fileInputId: "fileInput-campaign",
-    formId: "uploadForm-campaign",
-    fileListId: "fileList-campaign",
-    textId: "textforfile-campaign",
-    endpoint: "/campaign",
-    buildFormData: buildCampaignFormData,
-    successMessage: "Campaign sent",
-  });
+    dropZoneId: "dropZone-campaign",   fileInputId: "fileInput-campaign",   formId: "uploadForm-campaign",   fileListId: "fileList-campaign",   textId: "textforfile-campaign",   platformSelectId: "platform-campaign",   accountSelectId: "accounts-campaign",   endpoint: "/campaign",   buildFormData: buildCampaignFormData,   successMessage: "Campaign sent", });
   initDropzoneUploader({
-    dropZoneId: "dropZone-post",
-    fileInputId: "fileInput-post",
-    formId: "uploadForm-post",
-    fileListId: "fileList-post",
-    textId: "textforfile-post",
-    endpoint: buildPostEndpoint,
-    buildFormData: buildPostFormData,
-    successMessage: "Post submitted",
-  });
-
-  // 3. Sync accounts from the server (fetchAccounts also refreshes the dropdowns).
+    dropZoneId: "dropZone-post",   fileInputId: "fileInput-post",   formId: "uploadForm-post",   fileListId: "fileList-post",   textId: "textforfile-post",   platformSelectId: "platform-post",   accountSelectId: "accounts",   endpoint: buildPostEndpoint,   buildFormData: buildPostFormData,   successMessage: "Post submitted", });
+  // 3. Sync accounts from the server (fetchAccounts also refreshes every dropdown).
   accountsReady = ensureAuthToken()
     .then((ok) => (ok ? fetchAccounts() : {}))
-    .then(setAccounts)
     .catch((err) => console.error("Startup failed:", err));
-
   const initial = window.location.hash.slice(1);
   if (initial && PAGE_TITLES[initial]) navigate(initial);
-}); 
+});
