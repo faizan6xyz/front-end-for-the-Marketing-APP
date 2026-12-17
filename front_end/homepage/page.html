@@ -13,7 +13,7 @@
   <div class="app">
 
     <aside class="sidebar">
-      <div class="brand"><span class="  brand-name">Social Hub</span></div>
+      <div class="brand"><span class="brand-name">Social Hub</span></div>
 
       <nav class="nav">
         <ul>
@@ -102,10 +102,8 @@
           <div class="panel-header">
             <h2>Instagram</h2>
             <div class="account-bar">
-              <label for="account-instagram">Account ID</label>
-              <select id="account-instagram" class="account-select" data-platform="instagram">
-                
-              </select>
+              <label for="account-instagram">Account</label>
+              <select id="account-instagram" class="account-select" data-platform="instagram"></select>
             </div>
           </div>
           <div class="card-grid" id="hello_insta"></div>
@@ -116,10 +114,8 @@
           <div class="panel-header">
             <h2>WhatsApp</h2>
             <div class="account-bar">
-              <label for="account-whatsapp">Account ID</label>
-              <select id="account-whatsapp" class="account-select" data-platform="whatsapp">
-                
-              </select>
+              <label for="account-whatsapp">Account</label>
+              <select id="account-whatsapp" class="account-select" data-platform="whatsapp"></select>
             </div>
           </div>
           <div id="hello_whatsapp"></div>
@@ -130,29 +126,23 @@
           <div class="panel-header">
             <h2>Gmail</h2>
             <div class="account-bar">
-              <label for="account-gmail">Account ID</label>
-              <select id="account-gmail" class="account-select" data-platform="gmail">
-                
-              </select>
+              <label for="account-gmail">Account</label>
+              <select id="account-gmail" class="account-select" data-platform="gmail"></select>
             </div>
           </div>
           <div id="hello_gmail"></div>
         </div>
       </section>
-
-      <!-- Channels without a feed yet -->
       <section class="page" id="page-youtube">
         <div class="panel">
           <div class="panel-header">
             <h2>YouTube</h2>
             <div class="account-bar">
-              <label for="account-youtube">Account ID</label>
-              <select id="account-youtube" class="account-select" data-platform="youtube">
-                
-              </select>
+              <label for="account-youtube">Account</label>
+              <select id="account-youtube" class="account-select" data-platform="youtube"></select>
             </div>
           </div>
-          <p class="info">YouTube analytics will show here.</p>
+          <div class="card-grid" id="hello_youtube"></div>
         </div>
       </section>
       <section class="page" id="page-pinterest">
@@ -160,13 +150,11 @@
           <div class="panel-header">
             <h2>Pinterest</h2>
             <div class="account-bar">
-              <label for="account-pinterest">Account ID</label>
-              <select id="account-pinterest" class="account-select" data-platform="pinterest">
-                
-              </select>
+              <label for="account-pinterest">Account</label>
+              <select id="account-pinterest" class="account-select" data-platform="pinterest"></select>
             </div>
           </div>
-          <p class="info">Pinterest analytics will show here.</p>
+          <div class="card-grid" id="hello_pinterest"></div>
         </div>
       </section>
       <section class="page" id="page-x">
@@ -174,13 +162,11 @@
           <div class="panel-header">
             <h2>X</h2>
             <div class="account-bar">
-              <label for="account-x">Account ID</label>
-              <select id="account-x" class="account-select" data-platform="x">
-                
-              </select>
+              <label for="account-x">Account</label>
+              <select id="account-x" class="account-select" data-platform="x"></select>
             </div>
           </div>
-          <p class="info">X analytics will show here.</p>
+          <div id="hello_x"></div>
         </div>
       </section>
       <section class="page" id="page-threads">
@@ -188,13 +174,11 @@
           <div class="panel-header">
             <h2>Threads</h2>
             <div class="account-bar">
-              <label for="account-threads">Account ID</label>
-              <select id="account-threads" class="account-select" data-platform="threads">
-                
-              </select>
+              <label for="account-threads">Account</label>
+              <select id="account-threads" class="account-select" data-platform="threads"></select>
             </div>
           </div>
-          <p class="info">Threads analytics will show here.</p>
+          <div id="hello_threads"></div>
         </div>
       </section>
 
@@ -217,16 +201,37 @@
             </div>
             <div class="field">
               <label for="accounts">Account</label>
-              <select id="accounts"></select>
+              <select id="accounts" class="account-select"></select>
             </div>
             <div class="field">
               <label for="postType">Post type</label>
               <select id="postType"></select>
             </div>
-          </div>
+            <div class="field wide">
+              <label for="caption1">Caption</label>
+              <input type="text" class="textinput" id="caption1" placeholder="Caption for the post">
+            </div>
 
+            <div class="field wide">
+              <label for="automation-toggle">
+                <input type="checkbox" id="automation-toggle"> Automation
+              </label>
+            </div>
+
+            <!-- Shown only while the automation toggle is on -->
+            <div class="field wide" id="automation-fields" style="display:none">
+              <div class="field">
+                <label for="comment">Comment</label>
+                <input type="text" class="textinput" id="comment" placeholder="Automated comment reply">
+              </div>
+              <div class="field">
+                <label for="message">Message</label>
+                <input type="text" class="textinput" id="message" placeholder="Automated direct message">
+              </div>
+            </div>
+          </div>
           <div class="upload-box" id="dropZone-post">
-            <p id="textforfile-post">Drag &amp; drop media for the upload</p>
+            <p id="textforfile-post">Drag &amp; drop media for the upload (max 50 MB total)</p>
             <input type="file" id="fileInput-post" multiple hidden>
             <ul class="file-list" id="fileList-post"></ul>
           </div>
@@ -250,6 +255,10 @@
               </select>
             </div>
             <div class="field">
+              <label for="accounts-campaign">Account</label>
+              <select id="accounts-campaign" class="account-select"></select>
+            </div>
+            <div class="field">
               <label for="captt-campaign-cname">Campaign name</label>
               <input type="text" id="captt-campaign-cname" placeholder="Diwali offer">
             </div>
@@ -268,7 +277,7 @@
           </div>
 
           <div class="upload-box" id="dropZone-campaign">
-            <p id="textforfile-campaign">Drag &amp; drop media for the upload</p>
+            <p id="textforfile-campaign">Drag &amp; drop media for the upload (max 50 MB total)</p>
             <input type="file" id="fileInput-campaign" multiple hidden>
             <ul class="file-list" id="fileList-campaign"></ul>
           </div>
@@ -276,6 +285,7 @@
           <div class="form-actions"><button class="primary-btn" type="submit">Send campaign</button></div>
         </form>
       </section>
+
       <!-- Complaint -->
       <section class="page" id="page-complaint">
         <form class="panel" id="complaintForm">
@@ -288,14 +298,14 @@
               <textarea id="complaint-body" placeholder="What went wrong?" required></textarea>
             </div>
           </div>
-          <p class="info" id="complaint-status"></p>  
+          <p class="info" id="complaint-status"></p>
           <div class="form-actions"><button class="primary-btn" type="submit">Submit</button></div>
         </form>
       </section>
 
       <!-- Settings -->
       <section class="page" id="page-settings">
-        <div class="panel"> 
+        <div class="panel">
           <div class="panel-header">
             <h2>Connected accounts</h2>
           </div>
